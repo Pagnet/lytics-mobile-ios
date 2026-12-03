@@ -19,6 +19,7 @@ class NonFatalErrorTests: XCTestCase {
     override func tearDownWithError() throws {
         XCTAssertGreaterThan(Lytics.providers.count, 0)
         Lytics.unregisterAllProviders()
+        Lytics.shouldDispatchError = nil
     }
 
     func testSendCustomNonError(){
@@ -67,5 +68,38 @@ class NonFatalErrorTests: XCTestCase {
         }
         try? Lytics.register(provider: mock)
         URLError(.badURL).ly.dispatch(addtionalUserInfo: userInfoValue)
+    }
+
+    func testErrorFilteredOutIsNotDispatchedToAnyProvider() {
+        let first = ProviderMock(name: "First")
+        let second = ProviderMock(name: "Second")
+        var dispatched = 0
+        first.errorValidation = { _, _ in dispatched += 1 }
+        second.errorValidation = { _, _ in dispatched += 1 }
+        try? Lytics.register(provider: first)
+        try? Lytics.register(provider: second)
+        Lytics.shouldDispatchError = { error, _ in (error as? URLError)?.code != .userAuthenticationRequired }
+
+        URLError(.userAuthenticationRequired).ly.dispatch()
+
+        XCTAssertEqual(dispatched, 0)
+    }
+
+    func testErrorAllowedByFilterIsDispatchedWithItsUserInfo() {
+        let mock = ProviderMock()
+        let userInfoValue: [String: Any?] = ["test": "value"]
+        var received: [String: Any?]?
+        var filterUserInfo: [String: Any?]?
+        mock.errorValidation = { _, userInfo in received = userInfo }
+        try? Lytics.register(provider: mock)
+        Lytics.shouldDispatchError = { error, userInfo in
+            filterUserInfo = userInfo
+            return (error as? URLError)?.code != .userAuthenticationRequired
+        }
+
+        URLError(.badURL).ly.dispatch(addtionalUserInfo: userInfoValue)
+
+        XCTAssertEqual(received?["test"] as? String, "value")
+        XCTAssertEqual(filterUserInfo?["test"] as? String, "value")
     }
 }

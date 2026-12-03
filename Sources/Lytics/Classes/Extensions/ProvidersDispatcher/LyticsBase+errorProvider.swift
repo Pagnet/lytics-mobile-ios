@@ -15,6 +15,7 @@ public extension LyticsBase where Self: ProvidersContainerType {
     }
 
     static func error(_ error: Error, addtionalUserInfo userInfo:[String: Any?]?) {
+        if let filter = shouldDispatchError, !filter(error, userInfo) { return }
         errorDispatcherProviders.forEach { $0.error(error, addtionalUserInfo: userInfo) }
     }
 }
