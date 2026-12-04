@@ -17,6 +17,9 @@ public class Lytics: ProvidersContainerType {
 
     public static var providers: [ProviderType] { providersList }
 
+    /// Filtro aplicado a todo `Lytics.error`, antes dos providers. `nil` (padrão) despacha tudo.
+    public static var shouldDispatchError: ((Error, [String: Any?]?) -> Bool)?
+
     public static func register(provider: ProviderType) throws {
         guard providersList.isEmpty || providersList.contains(where: { $0.name != provider.name}) else {
             throw LyticsError.cannotAddProviderTwice
